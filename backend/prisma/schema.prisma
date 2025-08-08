@@ -1,0 +1,155 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  nhsNumber String   @unique // NHS Smart Card number
+  firstName String
+  lastName  String
+  role      UserRole @default(DOCTOR)
+  hospital  String
+  department String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  notes     Note[]
+  audits    AuditLog[]
+
+  @@map("users")
+}
+
+model Patient {
+  id          String   @id @default(cuid())
+  nhsNumber   String   @unique
+  firstName   String
+  lastName    String
+  dateOfBirth DateTime
+  gender      Gender
+  address     String?
+  phoneNumber String?
+  email       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  notes Note[]
+
+  @@map("patients")
+}
+
+model Note {
+  id          String      @id @default(cuid())
+  patientId   String
+  doctorId    String
+  title       String
+  content     String
+  noteType    NoteType    @default(MANUAL)
+  status      NoteStatus  @default(DRAFT)
+  priority    Priority    @default(MEDIUM)
+  tags        String[]    @default([])
+  metadata    Json?       // Additional structured data
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  patient     Patient     @relation(fields: [patientId], references: [id])
+  doctor      User        @relation(fields: [doctorId], references: [id])
+  documents   Document[]
+  audits      AuditLog[]
+
+  @@map("notes")
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  noteId      String
+  fileName    String
+  filePath    String
+  fileSize    Int
+  mimeType    String
+  originalText String?  // OCR extracted text
+  confidence  Float?    // OCR confidence score
+  isProcessed Boolean   @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  note Note @relation(fields: [noteId], references: [id])
+
+  @@map("documents")
+}
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  userId    String?
+  noteId    String?
+  action    AuditAction
+  details   Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime    @default(now())
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id])
+  note Note? @relation(fields: [noteId], references: [id])
+
+  @@map("audit_logs")
+}
+
+enum UserRole {
+  DOCTOR
+  NURSE
+  ADMIN
+  SPECIALIST
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum NoteType {
+  MANUAL
+  SCANNED
+  DICTATED
+}
+
+enum NoteStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  DELETED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum AuditAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  UPLOAD
+  DOWNLOAD
+} 
